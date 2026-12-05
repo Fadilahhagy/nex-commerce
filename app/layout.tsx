@@ -8,7 +8,7 @@ import NavbarSkeleton from "@/app/components/layout/NavbarSkeleton";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Veal Lab. | Creative's ",
+  title: "Veal Lab. | E-Commerce ",
   description: "Unconventional creation.",
 };
 
