@@ -1,13 +1,14 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Mail, Lock, Eye, EyeOff, ArrowRight, Loader2, Sparkles } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
+import { sanitizeRedirectPath } from "@/lib/utils/security";
 
-export default function LoginPage() {
+function LoginForm() {
   // ==========================================================
   // STATE
   // ==========================================================
@@ -22,6 +23,8 @@ export default function LoginPage() {
   // ==========================================================
   const supabase = createClient();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextPath = sanitizeRedirectPath(searchParams.get("next"));
 
   // ==========================================================
   // LOGIN HANDLER
@@ -37,12 +40,12 @@ export default function LoginPage() {
     });
 
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage("Email atau kata sandi salah, atau akun belum terverifikasi.");
       setLoading(false);
       return;
     }
 
-    router.push("/");
+    router.push(nextPath);
     router.refresh();
   }
 
@@ -214,7 +217,7 @@ export default function LoginPage() {
             {/* Middle Feature Quote Card */}
             <div className="relative z-10 space-y-4 rounded-2xl border border-white/10 bg-white/5 p-6 backdrop-blur-md">
               <p className="text-sm font-medium leading-relaxed text-zinc-300">
-                "VEAL hadir untuk mendefinisikan kembali cara berbusana urban secara fungsional, bersih, dan berani."
+                &ldquo;VEAL hadir untuk mendefinisikan kembali cara berbusana urban secara fungsional, bersih, dan berani.&rdquo;
               </p>
               <div className="flex items-center gap-3 border-t border-white/10 pt-4">
                 <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-veal font-black text-xs text-white">
@@ -238,5 +241,13 @@ export default function LoginPage() {
 
       </div>
     </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-veal-bg" />}>
+      <LoginForm />
+    </Suspense>
   );
 }

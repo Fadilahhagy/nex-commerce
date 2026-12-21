@@ -1,12 +1,23 @@
 import { NextResponse } from "next/server";
 import MidtransClient from "midtrans-client";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
-const snap = new MidtransClient.Snap({
-  isProduction: false,
-  serverKey: process.env.MIDTRANS_SERVER_KEY!,
-  clientKey: process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY!,
-});
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function createSnapClient() {
+  const serverKey = process.env.MIDTRANS_SERVER_KEY;
+  if (!serverKey) {
+    throw new Error("MIDTRANS_SERVER_KEY is not configured.");
+  }
+
+  return new MidtransClient.Snap({
+    isProduction: process.env.MIDTRANS_IS_PRODUCTION === "true",
+    serverKey,
+    clientKey: process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY,
+  });
+}
 
 export async function POST(request: Request) {
   try {
@@ -24,10 +35,22 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
-    const orderId = body.orderId;
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Payload JSON tidak valid." },
+        { status: 400 }
+      );
+    }
 
-    if (typeof orderId !== "string" || !orderId) {
+    const orderId =
+      body && typeof body === "object" && "orderId" in body
+        ? (body as { orderId: unknown }).orderId
+        : null;
+
+    if (typeof orderId !== "string" || !UUID_REGEX.test(orderId)) {
       return NextResponse.json(
         { error: "ID pesanan tidak valid." },
         { status: 400 }
@@ -51,7 +74,7 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!order) {
+    if (!order || order.user_id !== user.id) {
       return NextResponse.json(
         { error: "Pesanan tidak ditemukan." },
         { status: 404 }
@@ -77,16 +100,19 @@ export async function POST(request: Request) {
       );
     }
 
+    const isProduction = process.env.MIDTRANS_IS_PRODUCTION === "true";
+    const snapBaseUrl = isProduction
+      ? "https://app.midtrans.com/snap/v2/vtweb"
+      : "https://app.sandbox.midtrans.com/snap/v2/vtweb";
+
     // Jika token sudah tersimpan, gunakan kembali transaksi yang sama.
     if (order.midtrans_order_id && order.midtrans_snap_token) {
       return NextResponse.json({
         token: order.midtrans_snap_token,
+        redirectUrl: `${snapBaseUrl}/${order.midtrans_snap_token}`,
       });
     }
 
-    // Buat ID baru hanya jika belum ada transaksi yang tersimpan.
-    // Jika ID lama ada tetapi token tidak tersimpan, jangan membuat
-    // transaksi baru secara otomatis karena transaksi lama mungkin aktif.
     if (order.midtrans_order_id) {
       return NextResponse.json(
         {
@@ -97,7 +123,40 @@ export async function POST(request: Request) {
       );
     }
 
+    const admin = createAdminClient();
     const midtransOrderId = `NEXUS-${crypto.randomUUID()}`;
+
+    // a. Claim atomik midtrans_order_id sebelum memanggil Midtrans Snap
+    const { data: claimedOrder, error: claimError } = await admin
+      .from("orders")
+      .update({
+        midtrans_order_id: midtransOrderId,
+        payment_status: "pending",
+      })
+      .eq("id", order.id)
+      .eq("user_id", user.id)
+      .eq("status", "pending")
+      .in("payment_status", ["unpaid", "pending"])
+      .is("midtrans_order_id", null)
+      .select("id")
+      .maybeSingle();
+
+    if (claimError) {
+      console.error("Claim midtrans_order_id failed:", claimError.message);
+      return NextResponse.json(
+        { error: "Gagal memulai transaksi pembayaran." },
+        { status: 500 }
+      );
+    }
+
+    if (!claimedOrder) {
+      return NextResponse.json(
+        { error: "Transaksi pembayaran sudah dibuat atau sedang diproses." },
+        { status: 409 }
+      );
+    }
+
+    const snap = createSnapClient();
 
     const transaction = await snap.createTransaction({
       transaction_details: {
@@ -109,23 +168,20 @@ export async function POST(request: Request) {
       },
     });
 
-    const { data: updatedOrder, error: updateError } = await supabase
+    // b. Simpan midtrans_snap_token setelah transaksi Midtrans berhasil dibuat
+    const { data: updatedOrder, error: updateError } = await admin
       .from("orders")
       .update({
-        midtrans_order_id: midtransOrderId,
         midtrans_snap_token: transaction.token,
-        payment_status: "pending",
       })
       .eq("id", order.id)
       .eq("user_id", user.id)
-      .eq("status", "pending")
-      .in("payment_status", ["unpaid", "pending"])
-      .is("midtrans_order_id", null)
+      .eq("midtrans_order_id", midtransOrderId)
       .select("id")
       .maybeSingle();
 
     if (updateError || !updatedOrder) {
-      console.error("Payment update failed:", {
+      console.error("Payment token update failed:", {
         error: updateError?.message,
         code: updateError?.code,
       });
@@ -133,7 +189,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Transaksi dibuat, tetapi gagal menghubungkannya ke pesanan. Periksa status transaksi sebelum mencoba lagi.",
+            "Transaksi dibuat, tetapi gagal menyimpan token pembayaran. Silakan muat ulang halaman.",
         },
         { status: 500 }
       );

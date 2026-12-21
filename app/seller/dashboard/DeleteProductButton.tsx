@@ -7,11 +7,13 @@ import { createClient } from "@/lib/supabase/client";
 
 type DeleteProductButtonProps = {
   productId: string;
+  storeId: string;
   productName: string;
 };
 
 export default function DeleteProductButton({
   productId,
+  storeId,
   productName,
 }: DeleteProductButtonProps) {
   const router = useRouter();
@@ -30,10 +32,11 @@ export default function DeleteProductButton({
     const { error } = await supabase
       .from("products")
       .delete()
-      .eq("id", productId);
+      .eq("id", productId)
+      .eq("store_id", storeId);
 
     if (error) {
-      alert(`Failed to delete product: ${error.message}`);
+      alert("Gagal menghapus produk. Silakan coba lagi.");
       setLoading(false);
       return;
     }

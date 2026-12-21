@@ -17,6 +17,7 @@ import {
   Star,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { validateImageUpload } from "@/lib/utils/security";
 
 type ProductData = {
   id: string;
@@ -107,12 +108,9 @@ export default function EditProductForm({
     const newPreviews: string[] = [];
 
     for (const file of files) {
-      if (!file.type.startsWith("image/")) {
-        setMessage({ text: "Semua file yang diunggah harus berupa gambar.", type: "error" });
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        setMessage({ text: "Setiap ukuran gambar maksimal 5MB.", type: "error" });
+      const validation = validateImageUpload(file, 5 * 1024 * 1024);
+      if (!validation.ok) {
+        setMessage({ text: validation.error, type: "error" });
         return;
       }
       validFiles.push(file);
@@ -165,6 +163,30 @@ export default function EditProductForm({
 
     const supabase = createClient();
 
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
+
+    if (userError || !user) {
+      setMessage({ text: "Sesi berakhir. Silakan login kembali.", type: "error" });
+      setLoading(false);
+      return;
+    }
+
+    const { data: store, error: storeError } = await supabase
+      .from("stores")
+      .select("id")
+      .eq("id", storeId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (storeError || !store) {
+      setMessage({ text: "Toko tidak ditemukan atau akses ditolak.", type: "error" });
+      setLoading(false);
+      return;
+    }
+
     // 1. Unggah foto-foto baru ke Supabase Storage (jika ada)
     const newlyUploadedUrls: string[] = [];
 
@@ -172,10 +194,14 @@ export default function EditProductForm({
       setUploadingImage(true);
 
       for (const file of newImageFiles) {
-        const fileExt = file.name.split(".").pop();
-        const fileName = `${storeId}/${Date.now()}-${Math.random()
-          .toString(36)
-          .substring(2, 7)}.${fileExt}`;
+        const validation = validateImageUpload(file, 5 * 1024 * 1024);
+        if (!validation.ok) {
+          setMessage({ text: validation.error, type: "error" });
+          setUploadingImage(false);
+          setLoading(false);
+          return;
+        }
+        const fileName = `${store.id}/${crypto.randomUUID()}.${validation.ext}`;
 
         const { error: uploadError } = await supabase.storage
           .from("products")
@@ -185,7 +211,7 @@ export default function EditProductForm({
           });
 
         if (uploadError) {
-          setMessage({ text: `Gagal mengunggah gambar: ${uploadError.message}`, type: "error" });
+          setMessage({ text: `Gagal mengunggah ${file.name}.`, type: "error" });
           setUploadingImage(false);
           setLoading(false);
           return;
@@ -227,7 +253,7 @@ export default function EditProductForm({
       if (error.code === "23505") {
         setMessage({ text: "Slug produk sudah digunakan di tokomu.", type: "error" });
       } else {
-        setMessage({ text: `Gagal memperbarui produk: ${error.message}`, type: "error" });
+        setMessage({ text: "Gagal memperbarui produk. Silakan coba lagi.", type: "error" });
       }
       setLoading(false);
       return;
@@ -405,7 +431,7 @@ export default function EditProductForm({
                 <input
                   id="edit-images-upload"
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   multiple
                   onChange={handleNewImagesChange}
                   className="hidden"

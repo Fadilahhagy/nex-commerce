@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { validateImageUpload } from "@/lib/utils/security";
 
 type ProfileClientViewProps = {
   userEmail: string;
@@ -111,12 +112,9 @@ export default function ProfileClientView({
         const file = e.target.files?.[0];
         if (!file) return;
 
-        if (!file.type.startsWith("image/")) {
-        setMessage({ text: "File harus berupa gambar (JPG, PNG, WebP).", type: "error" });
-        return;
-        }
-        if (file.size > 2 * 1024 * 1024) {
-        setMessage({ text: "Ukuran gambar maksimal 2MB.", type: "error" });
+        const validation = validateImageUpload(file, 2 * 1024 * 1024);
+        if (!validation.ok) {
+        setMessage({ text: validation.error, type: "error" });
         return;
         }
 
@@ -135,21 +133,20 @@ export default function ProfileClientView({
             return;
         }
 
-        const fileExt = file.name.split(".").pop();
-        const filePath = `${user.id}/avatar-${Date.now()}.${fileExt}`;
+        const filePath = `${user.id}/${crypto.randomUUID()}.${validation.ext}`;
 
         // Upload file ke bucket avatars
         const { error: uploadError } = await supabase.storage
             .from("avatars")
             .upload(filePath, file, {
             cacheControl: "3600",
-            upsert: true,
+            upsert: false,
             });
 
         if (uploadError) {
             console.error("Upload error:", uploadError);
             setMessage({
-            text: `Gagal unggah foto: ${uploadError.message}. Pastikan bucket 'avatars' sudah diset Public & RLS Policy aktif.`,
+            text: "Gagal mengunggah foto profil. Silakan coba lagi.",
             type: "error",
             });
             setUploadingAvatar(false);
@@ -171,7 +168,7 @@ export default function ProfileClientView({
 
         if (updateError) {
             console.error("Profile update error:", updateError);
-            setMessage({ text: `Gagal memperbarui database: ${updateError.message}`, type: "error" });
+            setMessage({ text: "Gagal memperbarui profil.", type: "error" });
             setUploadingAvatar(false);
             return;
         }

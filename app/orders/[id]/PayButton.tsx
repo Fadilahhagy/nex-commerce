@@ -31,9 +31,27 @@ export default function PayButton({ orderId }: PayButtonProps) {
         throw new Error(data.error || "Gagal membuat pembayaran.");
       }
 
-      if (data.redirectUrl) {
+      if (typeof data.redirectUrl === "string") {
+        let parsedUrl: URL;
+        try {
+          parsedUrl = new URL(data.redirectUrl);
+        } catch {
+          throw new Error("URL pembayaran tidak valid.");
+        }
+
+        const allowedHosts = new Set([
+          "app.midtrans.com",
+          "app.sandbox.midtrans.com",
+        ]);
+        if (
+          parsedUrl.protocol !== "https:" ||
+          !allowedHosts.has(parsedUrl.hostname)
+        ) {
+          throw new Error("URL pembayaran tidak dipercaya.");
+        }
+
         // Buka halaman pembayaran Snap
-        window.location.href = data.redirectUrl;
+        window.location.href = parsedUrl.toString();
         return;
       }
 

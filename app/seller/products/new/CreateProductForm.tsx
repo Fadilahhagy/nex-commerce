@@ -17,6 +17,7 @@ import {
   Star,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { validateImageUpload } from "@/lib/utils/security";
 
 type CreateProductFormProps = {
   storeId: string;
@@ -77,12 +78,9 @@ export default function CreateProductForm({ storeId }: CreateProductFormProps) {
     const newPreviews: string[] = [];
 
     for (const file of files) {
-      if (!file.type.startsWith("image/")) {
-        setMessage({ text: "Semua file harus berupa gambar.", type: "error" });
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        setMessage({ text: "Setiap gambar maksimal berukuran 5MB.", type: "error" });
+      const validation = validateImageUpload(file, 5 * 1024 * 1024);
+      if (!validation.ok) {
+        setMessage({ text: validation.error, type: "error" });
         return;
       }
       validFiles.push(file);
@@ -161,10 +159,14 @@ export default function CreateProductForm({ storeId }: CreateProductFormProps) {
       setUploadingImage(true);
 
       for (const file of imageFiles) {
-        const fileExt = file.name.split(".").pop();
-        const fileName = `${store.id}/${Date.now()}-${Math.random()
-          .toString(36)
-          .substring(2, 7)}.${fileExt}`;
+        const validation = validateImageUpload(file, 5 * 1024 * 1024);
+        if (!validation.ok) {
+          setMessage({ text: validation.error, type: "error" });
+          setUploadingImage(false);
+          setLoading(false);
+          return;
+        }
+        const fileName = `${store.id}/${crypto.randomUUID()}.${validation.ext}`;
 
         const { error: uploadError } = await supabase.storage
           .from("products")
@@ -174,7 +176,7 @@ export default function CreateProductForm({ storeId }: CreateProductFormProps) {
           });
 
         if (uploadError) {
-          setMessage({ text: `Gagal mengunggah ${file.name}: ${uploadError.message}`, type: "error" });
+          setMessage({ text: `Gagal mengunggah ${file.name}.`, type: "error" });
           setUploadingImage(false);
           setLoading(false);
           return;
@@ -209,7 +211,7 @@ export default function CreateProductForm({ storeId }: CreateProductFormProps) {
       if (error.code === "23505") {
         setMessage({ text: "Slug produk sudah digunakan di tokomu.", type: "error" });
       } else {
-        setMessage({ text: `Gagal menyimpan produk: ${error.message}`, type: "error" });
+        setMessage({ text: "Gagal menyimpan produk. Silakan coba lagi.", type: "error" });
       }
       setLoading(false);
       return;
@@ -355,7 +357,7 @@ export default function CreateProductForm({ storeId }: CreateProductFormProps) {
                 <input
                   id="images-upload"
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   multiple
                   onChange={handleImagesChange}
                   className="hidden"

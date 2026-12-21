@@ -234,6 +234,7 @@ export default async function SellerDashboardPage() {
 
                             <DeleteProductButton
                               productId={product.id}
+                              storeId={store.id}
                               productName={product.name}
                             />
                           </div>

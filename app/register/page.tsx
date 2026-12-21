@@ -58,7 +58,7 @@ export default function RegisterPage() {
     });
 
     if (error) {
-      setMessage(error.message);
+      setMessage("Gagal membuat akun. Periksa kembali email atau coba beberapa saat lagi.");
       setLoading(false);
       return;
     }
