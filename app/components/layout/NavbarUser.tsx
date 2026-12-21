@@ -39,12 +39,18 @@ export default function NavbarUser() {
       if (isCancelled) return;
 
       if (user) {
+              setUser({
+                id: user.id,
+                email: user.email,
+                username: user.user_metadata?.username,
+              });
+
               // 1. Ambil profile (username & avatar_url) dari tabel profiles
               const { data: profileData } = await supabase
                 .from("profiles")
                 .select("username, avatar_url")
                 .eq("id", user.id)
-                .single();
+                .maybeSingle();
 
               if (!isCancelled && profileData) {
                 setProfile(profileData); // <-- Pastikan ini ada agar datanya masuk ke state!

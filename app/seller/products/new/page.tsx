@@ -3,7 +3,6 @@ import Link from "next/link";
 import { ArrowLeft, Store, Sparkles, PackagePlus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import CreateProductForm from "./CreateProductForm";
-import Footer from "@/app/components/layout/Footer";
 
 export default async function NewProductPage() {
   const supabase = await createClient();

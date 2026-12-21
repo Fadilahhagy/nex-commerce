@@ -39,6 +39,7 @@ export default function DeleteOrderButton({ orderId }: DeleteOrderButtonProps) {
       }
 
       setLoading(false);
+      router.replace("/orders");
       router.refresh();
     } catch (err) {
       console.error(err);

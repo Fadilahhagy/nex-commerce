@@ -15,7 +15,6 @@ import { createClient } from "@/lib/supabase/server";
 import EditOrderAddress from "./EditOrderAddress";
 import PayButton from "./PayButton";
 import DeleteOrderButton from "./DeleteOrderButton";
-import Footer from "@/app/components/layout/Footer";
 
 type ShippingAddress = {
   label: string;

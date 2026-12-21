@@ -1,8 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { ShoppingBag, Search, Sparkles, X, SearchX } from "lucide-react";
-import Footer from "@/app/components/layout/Footer";
-import ProductCard from "../components/ui/ProductCard";
+import ProductCard, { type Product } from "../components/ui/ProductCard";
 
 export default async function CatalogPage({
   searchParams,
@@ -209,7 +208,7 @@ let query = supabase
                 <Search className="h-4 w-4 text-veal" />
                 <span>
                   Menampilkan hasil pencarian untuk kata kunci{" "}
-                  <strong className="font-black text-veal">"{searchQuery}"</strong>
+                  <strong className="font-black text-veal">&ldquo;{searchQuery}&rdquo;</strong>
                   {selectedCategory !== "all" && (
                     <> pada kategori <strong className="font-black capitalize">{selectedCategory}</strong></>
                   )}
@@ -230,8 +229,8 @@ let query = supabase
           {/* Grid Produk Menggunakan Komponen ProductCard */}
           {products && products.length > 0 ? (
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-              {products.map((product: any) => (
-                <ProductCard key={product.id} product={product} />
+              {products.map((product) => (
+                <ProductCard key={product.id} product={product as Product} />
               ))}
             </div>
           ) : (

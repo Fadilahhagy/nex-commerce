@@ -3,7 +3,6 @@ import CategorySection from "@/app/components/home/CategorySection";
 import FeaturedSection from "@/app/components/home/FeaturedSection";
 import PromoBanner from "@/app/components/home/PromoBanner";
 import FeaturesGrid from "@/app/components/home/FeaturesGrid";
-import Navbar from "./components/layout/Navbar";
 import { createClient } from "@/lib/supabase/server";
 
 // Tambahkan keyword 'async' di deklarasi fungsi

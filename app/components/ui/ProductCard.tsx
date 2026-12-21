@@ -61,13 +61,6 @@ export default function ProductCard({ product }: ProductCardProps) {
     return `$${amount}`;
   };
 
-  type ProductPageProps = {
-  params: Promise<{
-    slug: string;
-    productSlug: string;
-  }>;
-};
-
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white font-sans shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:border-veal/40 hover:shadow-md">
       
