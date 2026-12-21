@@ -43,8 +43,8 @@ export const config = {
   matcher: [
     /*
      * Jalankan proxy untuk semua halaman kecuali
-     * static files dan image.
+     * static files, image, dan webhook Midtrans.
      */
-    "/((?!_next/static|_next/image|favicon.ico).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/payment/notification).*)",
   ],
 };

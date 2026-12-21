@@ -5,10 +5,6 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "https://gdkfqcmhnzjxonuwonaw.supabase.co", // Ganti dengan URL domain Supabase-mu
-      },
-      {
-        protocol: "https",
         hostname: "images.unsplash.com",
       },
       {
@@ -16,17 +12,37 @@ const nextConfig: NextConfig = {
         hostname: "unsplash.com",
       },
       {
-        protocol: 'https',
-        hostname: 'gdkfqcmhnzjxonuwonaw.supabase.co',
-        port: '',
-        pathname: '/storage/v1/object/public/**',
+        protocol: "https",
+        hostname: "gdkfqcmhnzjxonuwonaw.supabase.co",
+        port: "",
+        pathname: "/storage/v1/object/public/**",
       },
-      // Tambahkan domain Supabase Storage kamu jika menyimpan gambar di Supabase:
-      // {
-      //   protocol: "https",
-      //   hostname: "YOUR_SUPABASE_PROJECT_ID.supabase.co",
-      // },
     ],
+  },
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          {
+            key: "X-Content-Type-Options",
+            value: "nosniff",
+          },
+          {
+            key: "X-Frame-Options",
+            value: "DENY",
+          },
+          {
+            key: "Referrer-Policy",
+            value: "strict-origin-when-cross-origin",
+          },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
+          },
+        ],
+      },
+    ];
   },
 };
 
