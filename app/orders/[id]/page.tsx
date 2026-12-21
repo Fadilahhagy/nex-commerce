@@ -331,9 +331,6 @@ export default async function OrderDetailPage({ params }: OrderPageProps) {
         </div>
       </main>
 
-      {/* FOOTER GLOBAL */}
-      <Footer />
-
     </div>
   );
 }
